@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Requirement or Not? (Prototype)</title>
+<style>
+  :root {
+    --ink: #1f2430; --muted: #5d6475; --line: #d9dce3; --bg: #f6f7f9; --paper: #fff;
+    --brand: #3b4cca; --brand-dark: #2c3aa3;
+    --fr: #2f7d4f; --nfr: #2a6fb0; --br: #a1491d; --c: #6b3fa0;
+    --ok: #2f7d4f; --bad: #b3261e; --warn-bg: #fff4d6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+  .proto { background: var(--warn-bg); border-bottom: 1px solid #e8d48a; text-align: center; font-size: 14px; padding: 6px 12px; }
+  header { background: var(--brand); color: #fff; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 16px; }
+  .top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; }
+  .top h1 { margin: 0; font-size: 22px; }
+  .role { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+  .role select { font-size: 15px; padding: 4px 6px; border-radius: 4px; border: 0; }
+  nav { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 10px; }
+  nav button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 4px; padding: 6px 12px; cursor: pointer; font-size: 15px; }
+  nav button[aria-current="page"] { background: #fff; color: var(--brand-dark); font-weight: 700; }
+  main { padding: 24px 0 40px; }
+  .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 20px; margin-bottom: 18px; }
+  h2 { margin: 0 0 12px; font-size: 22px; }
+  h3 { margin: 18px 0 8px; font-size: 18px; }
+  label { display: block; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], select, textarea { width: 100%; max-width: 520px; font: inherit; padding: 8px; border: 1px solid #b9bdc8; border-radius: 4px; background: #fff; }
+  textarea { max-width: 100%; }
+  button.primary, button.secondary, button.danger { font: inherit; padding: 8px 16px; border-radius: 4px; cursor: pointer; border: 1px solid var(--brand); }
+  button.primary { background: var(--brand); color: #fff; }
+  button.primary:hover { background: var(--brand-dark); }
+  button.secondary { background: #fff; color: var(--brand); }
+  button.danger { background: #fff; color: var(--bad); border-color: var(--bad); }
+  button.small { padding: 3px 10px; font-size: 14px; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+  .row > div { flex: 1 1 180px; }
+  .error { background: #fdecea; border: 1px solid #f1b0ab; color: var(--bad); border-radius: 4px; padding: 8px 12px; margin-top: 12px; }
+  .success { background: #e8f5ec; border: 1px solid #a9d6b8; color: var(--ok); border-radius: 4px; padding: 8px 12px; margin-top: 12px; }
+  .muted { color: var(--muted); }
+  .reqfoot { margin-top: 8px; font-size: 13px; color: var(--muted); border-top: 1px dashed var(--line); padding-top: 8px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+  .card { border: 1px solid var(--line); border-radius: 6px; padding: 14px; background: #fbfbfd; }
+  .hud { display: flex; flex-wrap: wrap; gap: 18px; font-weight: 600; margin-bottom: 12px; }
+  .hud .timer.low { color: var(--bad); }
+  .statement:focus { outline: 2px solid var(--brand); }
+  .statement { font-size: 22px; font-weight: 600; padding: 22px; border: 2px solid var(--line); border-radius: 8px; background: #fff; margin-bottom: 16px; min-height: 90px; }
+  .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+  .choice { font: inherit; font-size: 17px; padding: 14px; border-radius: 6px; border: 2px solid; background: #fff; cursor: pointer; text-align: left; }
+  .choice kbd { display: inline-block; min-width: 22px; text-align: center; border: 1px solid currentColor; border-radius: 3px; margin-right: 8px; font-size: 14px; }
+  .choice[data-type=FR] { color: var(--fr); } .choice[data-type=NFR] { color: var(--nfr); }
+  .choice[data-type=BR] { color: var(--br); } .choice[data-type=C] { color: var(--c); }
+  .choice:disabled { opacity: .55; cursor: default; }
+  .feedback { margin-top: 16px; padding: 14px; border-radius: 6px; }
+  .feedback.right { background: #e8f5ec; border: 1px solid #a9d6b8; }
+  .feedback.wrong { background: #fdecea; border: 1px solid #f1b0ab; }
+  .tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 10px; color: #fff; }
+  .tag.FR { background: var(--fr); } .tag.NFR { background: var(--nfr); } .tag.BR { background: var(--br); } .tag.C { background: var(--c); }
+  .status { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 10px; border: 1px solid; }
+  .status.Won { color: var(--ok); } .status.Lost { color: var(--bad); } .status.In { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f0f2f6; }
+  .tablewrap { overflow-x: auto; }
+  .bar { height: 14px; background: #e6e8ee; border-radius: 7px; overflow: hidden; min-width: 120px; }
+  .bar > span { display: block; height: 100%; }
+  .diagram { border: 1px solid var(--line); border-radius: 6px; padding: 12px; background: #fff; overflow-x: auto; margin: 8px 0; }
+  .caption { font-size: 13px; color: var(--muted); margin: 0 0 18px; }
+  footer { border-top: 1px solid var(--line); padding: 16px 0 30px; font-size: 14px; color: var(--muted); }
+  footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; align-items: center; }
+  .sr { position: absolute; left: -9999px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+
+<div class="proto"><strong>Prototype</strong> for a Systems Analysis and Design class project. All names and data are synthetic.</div>
+
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Requirement or Not?</h1>
+      <div class="role">
+        <label for="roleSelect" style="margin:0;font-weight:600">Role:</label>
+        <select id="roleSelect">
+          <option value="Player">Player</option>
+          <option value="Instructor">Instructor</option>
+        </select>
+      </div>
+    </div>
+    <nav id="nav" aria-label="Main"></nav>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ HOME ============ -->
+  <section id="view-home" data-view>
+    <div class="panel">
+      <h2>Sort the statement. Beat the clock.</h2>
+      <p>Systems analysis students mix up the four kinds of requirement. This game shows you one statement at a time. You decide whether it is a <span class="tag FR">FR</span> functional requirement, a <span class="tag NFR">NFR</span> non-functional requirement, a <span class="tag BR">BR</span> business rule, or a <span class="tag C">C</span> constraint, and you get the reason right away.</p>
+      <div class="cards">
+        <div class="card"><strong>FR: Functional requirement</strong><br><span class="muted">Can I watch the system do it and see a result?</span></div>
+        <div class="card"><strong>NFR: Non-functional requirement</strong><br><span class="muted">Can I measure it with a number or a pass/fail check?</span></div>
+        <div class="card"><strong>BR: Business rule</strong><br><span class="muted">Would it still be true on paper with the system turned off?</span></div>
+        <div class="card"><strong>C: Constraint</strong><br><span class="muted">Does it limit how we build (time, budget, platform, law)?</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>What you can do as <span id="homeRole">Player</span></h2>
+      <div id="homeActions" class="cards"></div>
+    </div>
+    <p class="reqfoot">Requirements on this screen: FR-01</p>
+  </section>
+
+  <!-- ============ PLAY ============ -->
+  <section id="view-play" data-view hidden>
+    <div class="panel" id="setupPanel">
+      <h2>Start a round</h2>
+      <p class="muted">10 statements, 3 lives, 15 seconds per statement. Get 3 in a row and each correct answer is worth double.</p>
+      <form id="setupForm" novalidate>
+        <div class="row">
+          <div>
+            <label for="nickname">Nickname</label>
+            <input type="text" id="nickname" maxlength="20" autocomplete="off" placeholder="3–15 letters or numbers">
+          </div>
+          <div>
+            <label for="difficulty">Difficulty</label>
+            <select id="difficulty">
+              <option value="">Choose one…</option>
+              <option value="Easy">Easy</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+          <div style="flex:0 0 auto"><button type="submit" class="primary">Start round</button></div>
+        </div>
+        <div id="setupError" class="error" role="alert" hidden></div>
+      </form>
+    </div>
+
+    <div class="panel" id="gamePanel" hidden>
+      <div class="hud" aria-live="off">
+        <span>Statement <span id="hudNum">1</span> of 10</span>
+        <span>Score: <span id="hudScore">0</span></span>
+        <span>Streak: <span id="hudStreak">0</span></span>
+        <span>Lives: <span id="hudLives">❤❤❤</span></span>
+        <span class="timer" id="hudTimerWrap">Time: <span id="hudTimer">15</span>s</span>
+      </div>
+      <div class="statement" id="statementText" tabindex="-1"></div>
+      <div class="choices" id="choices">
+        <button type="button" class="choice" data-type="FR"><kbd>1</kbd>Functional requirement</button>
+        <button type="button" class="choice" data-type="NFR"><kbd>2</kbd>Non-functional requirement</button>
+        <button type="button" class="choice" data-type="BR"><kbd>3</kbd>Business rule</button>
+        <button type="button" class="choice" data-type="C"><kbd>4</kbd>Constraint</button>
+      </div>
+      <div id="feedback" class="feedback" role="status" hidden></div>
+      <div style="margin-top:12px">
+        <button type="button" class="primary" id="nextBtn" hidden>Next statement (Enter)</button>
+      </div>
+    </div>
+    <p class="reqfoot">Requirements on this screen: FR-02, FR-03, FR-04 · Rules: BR-01, BR-02, BR-03, BR-04, BR-06 · NFR-01, NFR-03</p>
+  </section>
+
+  <!-- ============ RESULTS ============ -->
+  <section id="view-results" data-view hidden>
+    <div class="panel" id="lastRoundPanel">
+      <h2>Your last round</h2>
+      <div id="lastRound"></div>
+    </div>
+
+    <div class="panel" id="classPanel" hidden>
+      <h2>Class summary</h2>
+      <div id="classSummary"></div>
+    </div>
+
+    <div class="panel">
+      <h2>Leaderboard: top 10</h2>
+      <label for="lbFilter">Show difficulty</label>
+      <select id="lbFilter" style="max-width:220px">
+        <option value="All">All</option>
+        <option value="Easy">Easy</option>
+        <option value="Hard">Hard</option>
+      </select>
+      <div class="tablewrap" style="margin-top:12px"><table id="leaderboard"></table></div>
+    </div>
+    <p class="reqfoot">Requirements on this screen: FR-05, FR-06 · NFR-04</p>
+  </section>
+
+  <!-- ============ STATEMENT BANK ============ -->
+  <section id="view-bank" data-view hidden>
+    <div class="panel">
+      <h2 id="bankFormTitle">Add a statement</h2>
+      <form id="bankForm" novalidate>
+        <input type="hidden" id="editId">
+        <label for="stText">Statement text</label>
+        <textarea id="stText" rows="2" maxlength="220" placeholder="e.g. A member may borrow at most 3 books at a time."></textarea>
+        <div class="row">
+          <div>
+            <label for="stType">Correct type</label>
+            <select id="stType">
+              <option value="">Choose one…</option>
+              <option value="FR">FR: Functional requirement</option>
+              <option value="NFR">NFR: Non-functional requirement</option>
+              <option value="BR">BR: Business rule</option>
+              <option value="C">C: Constraint</option>
+            </select>
+          </div>
+          <div>
+            <label for="stDiff">Difficulty</label>
+            <select id="stDiff">
+              <option value="">Choose one…</option>
+              <option value="Easy">Easy</option>
+              <option value="Hard">Hard</option>
+            </select>
+          </div>
+        </div>
+        <label for="stExpl">Explanation shown to players</label>
+        <textarea id="stExpl" rows="2" maxlength="320" placeholder="Why does this statement belong to that type?"></textarea>
+        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
+          <button type="submit" class="primary" id="bankSave">Add statement</button>
+          <button type="button" class="secondary" id="bankCancel" hidden>Cancel edit</button>
+        </div>
+        <div id="bankMsg" role="alert" hidden></div>
+      </form>
+    </div>
+
+    <div class="panel">
+      <h2>Statement bank <span class="muted" id="bankCount"></span></h2>
+      <div class="row">
+        <div><label for="fKeyword">Keyword</label><input type="text" id="fKeyword" placeholder="Search statement text"></div>
+        <div><label for="fType">Type</label>
+          <select id="fType"><option value="All">All</option><option value="FR">FR</option><option value="NFR">NFR</option><option value="BR">BR</option><option value="C">C</option></select></div>
+        <div><label for="fDiff">Difficulty</label>
+          <select id="fDiff"><option value="All">All</option><option value="Easy">Easy</option><option value="Hard">Hard</option></select></div>
+      </div>
+      <div id="deleteMsg" class="error" role="alert" hidden></div>
+      <div class="tablewrap" style="margin-top:12px"><table id="bankTable"></table></div>
+    </div>
+    <p class="reqfoot">Requirements on this screen: FR-07, FR-08 · Rules: BR-01, BR-05, BR-07</p>
+  </section>
+
+  <!-- ============ HOW THIS SYSTEM WORKS ============ -->
+  <section id="view-how" data-view hidden>
+    <div class="panel">
+      <h2>How this system works</h2>
+      <h3>Target user</h3>
+      <p><strong>Primary user:</strong> Systems analysis students who keep mixing up the four requirement types and need quick, repeatable practice classifying them before exams and project write-ups.</p>
+      <p><strong>Secondary stakeholder:</strong> The course instructor or TA, who maintains the bank of practice statements and reviews class results.</p>
+      <p><strong>Persona:</strong> Jordan Reyes (synthetic), a junior in a systems analysis course. Jordan has read the requirements table twice, but on the last quiz labeled "loans are limited to 7 days" as a functional requirement. Jordan has ten minutes between classes and wants quick practice that explains each mistake instead of a grade with no reasons.</p>
+      <h3>Value model</h3>
+      <p><strong>Free service.</strong> Students benefit. The instructor bears the cost, which is the time spent writing statements. The game keeps going because the department hosts it for free and every new class reuses the statement bank.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Requirements</h2>
+      <h3>Functional requirements</h3>
+      <ul>
+        <li><strong>FR-01:</strong> The system shall let a user choose a role (Player or Instructor) and show only that role's options.</li>
+        <li><strong>FR-02:</strong> The system shall start a round when a player enters a valid nickname and picks a difficulty, drawing 10 statements from the bank at that difficulty.</li>
+        <li><strong>FR-03:</strong> The system shall check each answer against the statement's correct type and show right or wrong, the correct type, and its explanation.</li>
+        <li><strong>FR-04:</strong> The system shall update the score, streak, and lives after each answer and end the round when lives reach 0 or all 10 statements are answered.</li>
+        <li><strong>FR-05:</strong> The system shall save each round (nickname, score, correct count, lives left, missed statements, status, date) and show a results summary.</li>
+        <li><strong>FR-06:</strong> The system shall show a leaderboard of the top 10 finished rounds, filterable by difficulty.</li>
+        <li><strong>FR-07:</strong> The system shall let the instructor add, edit, or delete a statement, rejecting it with the rule ID when a rule is broken.</li>
+        <li><strong>FR-08:</strong> The system shall let the instructor search and filter the statement bank by type, difficulty, or keyword.</li>
+        <li><strong>FR-09:</strong> The system shall show the instructor a class summary: rounds played, average score, accuracy by type, and the most-missed statements.</li>
+      </ul>
+      <h3>Non-functional requirements</h3>
+      <ul>
+        <li><strong>NFR-01 (Performance):</strong> Feedback shall appear within 1 second of an answer.</li>
+        <li><strong>NFR-02 (Usability):</strong> A first-time player shall finish a round with no instructions in under 3 minutes.</li>
+        <li><strong>NFR-03 (Accessibility):</strong> All four answer choices shall be selectable with the keyboard keys 1–4, and Enter shall move to the next statement.</li>
+        <li><strong>NFR-04 (Reliability):</strong> Saved rounds and statements shall still be there after the browser is closed and reopened.</li>
+      </ul>
+      <h3>Business rules (the rules of play)</h3>
+      <ul>
+        <li><strong>BR-01:</strong> A round contains 10 statements, and no statement repeats within a round.</li>
+        <li><strong>BR-02:</strong> A player starts each round with 3 lives. A wrong or timed-out answer costs one life, and the round ends at 0 lives.</li>
+        <li><strong>BR-03:</strong> A correct answer is worth 10 points. From the 3rd correct answer in a row onward, each correct answer is worth 20.</li>
+        <li><strong>BR-04:</strong> Each answer must be given within 15 seconds, or it counts as wrong.</li>
+        <li><strong>BR-05:</strong> Every statement has exactly one correct type and a written explanation.</li>
+        <li><strong>BR-06:</strong> A nickname must be 3–15 letters or numbers.</li>
+        <li><strong>BR-07:</strong> No two statements in the bank may have the same text.</li>
+      </ul>
+      <h3>Constraints</h3>
+      <ul>
+        <li><strong>C-01:</strong> Runs entirely in a browser with localStorage. No server, database, or login.</li>
+        <li><strong>C-02:</strong> Budget is $0, so only free tools and free hosting.</li>
+        <li><strong>C-03:</strong> Built by one student in about one month.</li>
+        <li><strong>C-04:</strong> Synthetic data only. No real student names.</li>
+      </ul>
+    </div>
+
+    <div class="panel">
+      <h2>Data stores</h2>
+      <div class="tablewrap"><table>
+        <tr><th>Store</th><th>localStorage key</th><th>Key fields</th></tr>
+        <tr><td>D1 Statements</td><td><code>statements</code></td><td>id, text, type (FR/NFR/BR/C), explanation, difficulty</td></tr>
+        <tr><td>D2 Players</td><td><code>players</code></td><td>nickname, firstPlayed, roundsPlayed</td></tr>
+        <tr><td>D3 Rounds</td><td><code>rounds</code></td><td>roundId, nickname, difficulty, score, correctCount, livesLeft, status (In progress / Won / Lost), answers, date</td></tr>
+      </table></div>
+    </div>
+
+    <div class="panel">
+      <h2>Business process model: one full round</h2>
+      <div class="diagram"><pre class="mermaid">
+flowchart TD
+  S((Start)) --> M1["Decide to practice before an exam<br/><i>manual</i>"]
+  subgraph Player
+    M1
+    P1["Enter nickname and difficulty<br/><i>system-supported → 1.0</i>"]
+    P4["Read statement and choose a type<br/><i>system-supported → 2.0</i>"]
+    M2["Review missed statements in own notes<br/><i>manual</i>"]
+  end
+  subgraph System
+    S1{"Nickname valid?<br/>BR-06"}
+    S2["Draw 10 statements<br/><i>system-supported → 1.0</i>"]
+    S3["Check answer and timer<br/><i>system-supported → 2.0</i>"]
+    D1{"Correct and in time?<br/>BR-04"}
+    S4["Add points or streak bonus<br/><i>system-supported → 3.1</i>"]
+    S5["Lose a life, show explanation<br/><i>system-supported → 3.2</i>"]
+    D2{"Lives left and statements left?<br/>BR-01, BR-02"}
+    S6["Save round, show results<br/><i>system-supported → 3.3, 4.0</i>"]
+  end
+  M1 --> P1 --> S1
+  S1 -- "No (exception): show BR-06 message" --> P1
+  S1 -- Yes --> S2 --> P4 --> S3 --> D1
+  D1 -- Yes --> S4 --> D2
+  D1 -- No --> S5 --> D2
+  D2 -- Yes --> P4
+  D2 -- No --> S6 --> M2 --> E((End))
+</pre></div>
+      <p class="caption">BPM drawn with Mermaid. The decision is "Correct and in time?". The exception path is an invalid nickname, which returns the player to the entry step with the rule shown.</p>
+    </div>
+
+    <div class="panel">
+      <h2>Data flow diagrams</h2>
+      <h3>Context diagram</h3>
+      <div class="diagram"><pre class="mermaid">
+flowchart LR
+  P["Player"]
+  I["Instructor"]
+  G(("0<br/>Requirement or Not?<br/>Game"))
+  P -- "nickname and difficulty" --> G
+  P -- "answer choice" --> G
+  G -- "answer feedback" --> P
+  G -- "round results" --> P
+  G -- "leaderboard" --> P
+  I -- "statement details" --> G
+  I -- "search criteria" --> G
+  G -- "statement list" --> I
+  G -- "class results summary" --> I
+</pre></div>
+      <p class="caption">Context diagram drawn with Mermaid. External entities are rectangles; the system is one process.</p>
+
+      <h3>Level-0 DFD</h3>
+      <div class="diagram"><pre class="mermaid">
+flowchart TB
+  P["Player"]
+  I["Instructor"]
+  P1(("1.0<br/>Start Round"))
+  P2(("2.0<br/>Check Answer"))
+  P3(("3.0<br/>Update Score<br/>and Lives"))
+  P4(("4.0<br/>Report Results"))
+  P5(("5.0<br/>Manage Statement<br/>Bank"))
+  D1[("D1 Statements")]
+  D2[("D2 Players")]
+  D3[("D3 Rounds")]
+  P -- "nickname and difficulty" --> P1
+  D1 -- "statement set" --> P1
+  D2 -- "player record" --> P1
+  P1 -- "updated player record" --> D2
+  P1 -- "new round record" --> D3
+  P1 -- "current statement" --> P2
+  P -- "answer choice" --> P2
+  D1 -- "correct type and explanation" --> P2
+  P2 -- "answer feedback" --> P
+  P2 -- "answer result" --> P3
+  D3 -- "round record" --> P3
+  P3 -- "updated round record" --> D3
+  D3 -- "round history" --> P4
+  P4 -- "round results" --> P
+  P4 -- "leaderboard" --> P
+  P4 -- "class results summary" --> I
+  I -- "statement details" --> P5
+  I -- "search criteria" --> P5
+  D1 -- "stored statements" --> P5
+  P5 -- "new or changed statement" --> D1
+  P5 -- "statement list" --> I
+</pre></div>
+      <p class="caption">Level-0 DFD drawn with Mermaid. It balances with the context diagram: the same 4 inputs and 5 outputs cross the boundary.</p>
+
+      <h3>Level-1 DFD: 3.0 Update Score and Lives (enforces the most business rules: BR-01, BR-02, BR-03)</h3>
+      <div class="diagram"><pre class="mermaid">
+flowchart LR
+  IN["from 2.0<br/>Check Answer"]
+  D3[("D3 Rounds")]
+  P31(("3.1<br/>Apply Points and<br/>Streak Bonus<br/>BR-03"))
+  P32(("3.2<br/>Deduct Life on<br/>Wrong or Timeout<br/>BR-02"))
+  P33(("3.3<br/>Check End of Round<br/>BR-01, BR-02"))
+  IN -- "answer result (correct)" --> P31
+  IN -- "answer result (wrong or timed out)" --> P32
+  D3 -- "current score and streak" --> P31
+  P31 -- "updated score and streak" --> D3
+  D3 -- "current lives" --> P32
+  P32 -- "updated lives" --> D3
+  D3 -- "lives and answer count" --> P33
+  P33 -- "round status" --> D3
+</pre></div>
+      <p class="caption">Level-1 DFD for process 3.0, drawn with Mermaid. It balances with its parent: input "answer result" and the D3 read and write.</p>
+
+      <h3>Level-1 DFD: 2.0 Check Answer (BR-04, BR-05)</h3>
+      <div class="diagram"><pre class="mermaid">
+flowchart LR
+  P["Player"]
+  FROM1["from 1.0<br/>Start Round"]
+  TO3["to 3.0<br/>Update Score and Lives"]
+  D1[("D1 Statements")]
+  P21(("2.1<br/>Validate Answer<br/>and Timer<br/>BR-04"))
+  P22(("2.2<br/>Compare to<br/>Correct Type<br/>BR-05"))
+  P23(("2.3<br/>Build Feedback"))
+  P -- "answer choice" --> P21
+  FROM1 -- "current statement" --> P21
+  P21 -- "validated answer" --> P22
+  D1 -- "correct type" --> P22
+  P22 -- "answer result" --> TO3
+  P22 -- "answer result" --> P23
+  D1 -- "explanation" --> P23
+  P23 -- "answer feedback" --> P
+</pre></div>
+      <p class="caption">Level-1 DFD for process 2.0, drawn with Mermaid. It balances with its parent: inputs "answer choice", "current statement", and D1 data; outputs "answer feedback" and "answer result".</p>
+    </div>
+    <p class="reqfoot">Static end page: target user, value model, requirements, BPM, and DFDs.</p>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Prototype · data is kept only in this browser (localStorage) · synthetic data only</span>
+    <button type="button" class="danger small" id="resetBtn">Reset demo data</button>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- Constants (business rules) ---------------- */
+  const ROUND_SIZE = 10;        // BR-01
+  const START_LIVES = 3;        // BR-02
+  const POINTS = 10;            // BR-03
+  const STREAK_POINTS = 20;     // BR-03
+  const STREAK_AT = 3;          // BR-03
+  const TIME_LIMIT = 15;        // BR-04 (seconds)
+  const NICK_RE = /^[A-Za-z0-9]{3,15}$/; // BR-06
+  const TYPES = { FR: 'Functional requirement', NFR: 'Non-functional requirement', BR: 'Business rule', C: 'Constraint' };
+  const KEYS = { statements: 'statements', players: 'players', rounds: 'rounds' };
+
+  /* ---------------- Seed data (synthetic) ---------------- */
+  const SEED_STATEMENTS = [
+    // FR easy
+    ['The system shall let a member reserve a study room.', 'FR', 'Easy', 'You can watch the system do it and see a result: a reservation is created.'],
+    ['The system shall email a receipt after each order.', 'FR', 'Easy', 'It is a behavior. You can place an order and see the receipt arrive.'],
+    ['The system shall let a user search recipes by ingredient.', 'FR', 'Easy', 'Searching is something the system does, with a visible result.'],
+    ['The system shall calculate the total price of the items in the cart.', 'FR', 'Easy', 'A calculation the system performs and displays. You can watch it happen.'],
+    // FR hard
+    ['The system shall block a loan request when the member already has 3 books out.', 'FR', 'Hard', 'It mentions a rule, but the statement describes what the system does (blocks the request). The limit itself would be the business rule.'],
+    ['The system shall show a warning when a password is shorter than 8 characters.', 'FR', 'Hard', 'Showing a warning is a behavior you can watch. It is not a measurable quality.'],
+    ['The system shall let a coach export the team roster as a CSV file.', 'FR', 'Hard', 'CSV sounds like a technical limit, but exporting is a function you can use and see a result.'],
+    ['The system shall display the number of seats left in each workshop.', 'FR', 'Hard', 'Displaying a value is a behavior. The seat limit would be a business rule.'],
+    // NFR easy
+    ['Search results shall load in under 2 seconds.', 'NFR', 'Easy', 'A quality (performance) with a measurable threshold: 2 seconds.'],
+    ['The app shall be available 99.5% of the time each month.', 'NFR', 'Easy', 'A reliability quality with a number you can measure.'],
+    ['Every page shall meet WCAG 2.1 AA color contrast ratios.', 'NFR', 'Easy', 'An accessibility quality with a pass/fail check.'],
+    ['The system shall support 500 users signed in at the same time.', 'NFR', 'Easy', 'A capacity quality with a measurable threshold: 500 concurrent users.'],
+    // NFR hard
+    ['A new user shall be able to book a room in under 3 minutes without help.', 'NFR', 'Hard', 'It mentions booking, but what it requires is a usability threshold you time: under 3 minutes.'],
+    ['Saved data shall survive a browser restart with no loss.', 'NFR', 'Hard', 'A reliability quality with an observable pass/fail check. It does not describe a new behavior.'],
+    ['All passwords shall be stored hashed, never as plain text.', 'NFR', 'Hard', 'A security quality you can check pass/fail. It does not limit the budget, timeline, or platform.'],
+    ['Every error message shall be readable by a screen reader.', 'NFR', 'Hard', 'An accessibility quality with a pass/fail check, not a new function.'],
+    // BR easy
+    ['A member may borrow at most 3 books at a time.', 'BR', 'Easy', 'A library policy. It would still be true on paper with the system turned off.'],
+    ['Library loans last 14 days.', 'BR', 'Easy', 'A policy of the organization that exists with or without software.'],
+    ['Only club officers may approve new members.', 'BR', 'Easy', 'A club policy about who may do what. It holds even on paper.'],
+    ['A customer must be 21 or older to buy wine.', 'BR', 'Easy', 'A policy (backed by law) the store follows with or without a system.'],
+    // BR hard
+    ['Refunds are only given within 30 days of purchase.', 'BR', 'Hard', 'It sounds like something a system checks, but it is the store’s policy. It is true on paper too.'],
+    ['A tutoring session must be booked at least 24 hours in advance.', 'BR', 'Hard', 'The tutoring center’s policy. A paper sign-up sheet would follow the same rule.'],
+    ['Each volunteer may work no more than 20 hours a week.', 'BR', 'Hard', 'An organization policy, not a quality of the software and not a limit on how it is built.'],
+    ['A late fee of $0.25 is charged for each day a book is overdue.', 'BR', 'Hard', 'It looks like a calculation (FR), but the fee is the library’s policy. The system calculating it would be the FR.'],
+    // C easy
+    ['The app must be finished by May 1.', 'C', 'Easy', 'A time limit on the project. It restricts how we build, not what the system does.'],
+    ['The project budget is $0.', 'C', 'Easy', 'A budget limit on the solution.'],
+    ['The system must run in a web browser with no installation.', 'C', 'Easy', 'A platform limit on how the solution is built.'],
+    ['Only one student developer is available to build the system.', 'C', 'Easy', 'A staffing limit on the project.'],
+    // C hard
+    ['The system must comply with FERPA for student records.', 'C', 'Hard', 'A legal limit on the solution. It restricts how data can be handled; it is not the school’s own policy.'],
+    ['Data must be stored only in the browser, with no server.', 'C', 'Hard', 'It sounds like a quality, but there is no threshold to measure. It limits the technology we may use.'],
+    ['The app must be published on free hosting such as GitHub Pages.', 'C', 'Hard', 'A budget and platform limit on how the solution is delivered.'],
+    ['The club laptop runs only Chrome, so the app must work in Chrome.', 'C', 'Hard', 'A platform limit set by the available equipment.']
+  ];
+
+  function buildSeedStatements() {
+    return SEED_STATEMENTS.map((s, i) => ({ id: 'S' + String(i + 1).padStart(3, '0'), text: s[0], type: s[1], difficulty: s[2], explanation: s[3] }));
+  }
+
+  function buildSeedRounds(statements) {
+    // Synthetic sample rounds. pattern: 1 = correct, 0 = wrong.
+    const samples = [
+      { nick: 'Owl42', diff: 'Easy', pat: '1111111111', day: 6 },
+      { nick: 'ByteRunner', diff: 'Hard', pat: '1101110111', day: 5 },
+      { nick: 'Maple7', diff: 'Easy', pat: '1011010', day: 4 },
+      { nick: 'Quokka', diff: 'Hard', pat: '0110100', day: 3 },
+      { nick: 'Owl42', diff: 'Hard', pat: '1111011101', day: 2 },
+      { nick: 'Sprout99', diff: 'Easy', pat: '1110110111', day: 1 }
+    ];
+    const rounds = [];
+    samples.forEach((s, idx) => {
+      const pool = statements.filter(x => x.difficulty === s.diff);
+      const r = newRound(s.nick, s.diff);
+      r.roundId = 'R' + String(idx + 1).padStart(3, '0');
+      r.date = new Date(Date.now() - s.day * 86400000).toISOString();
+      const order = pool.map((_, k) => pool[(k * 7 + idx * 3) % pool.length]);
+      for (let k = 0; k < s.pat.length && r.status === 'In progress'; k++) {
+        const st = order[k];
+        const right = s.pat[k] === '1';
+        const wrongType = Object.keys(TYPES).find(t => t !== st.type);
+        applyAnswer(r, st, right ? st.type : wrongType);
+      }
+      rounds.push(r);
+    });
+    return rounds;
+  }
+
+  /* ---------------- Storage ---------------- */
+  function load(key) {
+    try { return JSON.parse(localStorage.getItem(key)) || []; } catch (e) { return []; }
+  }
+  function save(key, val) { localStorage.setItem(key, JSON.stringify(val)); }
+
+  function seedIfEmpty(force) {
+    if (force || !localStorage.getItem(KEYS.statements)) {
+      const st = buildSeedStatements();
+      const rounds = buildSeedRounds(st);
+      const players = {};
+      rounds.forEach(r => {
+        if (!players[r.nickname]) players[r.nickname] = { nickname: r.nickname, firstPlayed: r.date, roundsPlayed: 0 };
+        players[r.nickname].roundsPlayed++;
+      });
+      save(KEYS.statements, st);
+      save(KEYS.rounds, rounds);
+      save(KEYS.players, Object.values(players));
+    }
+  }
+
+  /* ---------------- Core game logic ---------------- */
+  function newRound(nickname, difficulty) {
+    return {
+      roundId: 'R' + Date.now().toString(36),
+      nickname, difficulty,
+      score: 0, streak: 0, correctCount: 0, livesLeft: START_LIVES,
+      status: 'In progress', answers: [], statementIds: [],
+      date: new Date().toISOString()
+    };
+  }
+
+  // 2.0 Check Answer + 3.0 Update Score and Lives. chosen === null means timeout (BR-04).
+  function applyAnswer(round, statement, chosen) {
+    const correct = chosen !== null && chosen === statement.type;
+    let points = 0;
+    if (correct) {                         // 3.1
+      round.streak++;
+      points = round.streak >= STREAK_AT ? STREAK_POINTS : POINTS;
+      round.score += points;
+      round.correctCount++;
+    } else {                               // 3.2
+      round.streak = 0;
+      round.livesLeft--;
+    }
+    round.answers.push({ id: statement.id, chosen, correct, timedOut: chosen === null });
+    // 3.3 Check end of round
+    if (round.livesLeft <= 0) round.status = 'Lost';
+    else if (round.answers.length >= ROUND_SIZE) round.status = 'Won';
+    return { correct, points };
+  }
+
+  function shuffle(a) {
+    a = a.slice();
+    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+    return a;
+  }
+
+  /* ---------------- Helpers ---------------- */
+  const $ = id => document.getElementById(id);
+  function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+  function fmtDate(iso) { return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); }
+  function tag(t) { return '<span class="tag ' + t + '">' + t + '</span>'; }
+  function statusPill(s) { return '<span class="status ' + (s === 'In progress' ? 'In' : s) + '">' + s + '</span>'; }
+  function norm(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+  /* ---------------- Roles and navigation (FR-01) ---------------- */
+  const VIEWS = {
+    Player: [['home', 'Home'], ['play', 'Play'], ['results', 'Results'], ['how', 'How this system works']],
+    Instructor: [['home', 'Home'], ['results', 'Results'], ['bank', 'Statement bank'], ['how', 'How this system works']]
+  };
+  const HOME_ACTIONS = {
+    Player: [
+      ['play', 'Play a round', 'Sort 10 statements against the clock. 3 lives.'],
+      ['results', 'See results', 'Your last round, missed statements, and the leaderboard.']
+    ],
+    Instructor: [
+      ['bank', 'Manage the statement bank', 'Add, edit, delete, and search practice statements.'],
+      ['results', 'See class results', 'Accuracy by type, most-missed statements, and the leaderboard.']
+    ]
+  };
+  let role = sessionStorage.getItem('ron-role') || 'Player';
+  let currentView = 'home';
+  let lastRoundId = sessionStorage.getItem('ron-last') || null;
+
+  function renderNav() {
+    $('roleSelect').value = role;
+    $('nav').innerHTML = VIEWS[role].map(([v, label]) =>
+      '<button type="button" data-go="' + v + '"' + (v === currentView ? ' aria-current="page"' : '') + '>' + label + '</button>').join('');
+    $('homeRole').textContent = role;
+    $('homeActions').innerHTML = HOME_ACTIONS[role].map(([v, t, d]) =>
+      '<div class="card"><strong>' + t + '</strong><p class="muted" style="margin:4px 0 10px">' + d + '</p><button type="button" class="primary small" data-go="' + v + '">Open</button></div>').join('');
+  }
+
+  function go(view) {
+    if (!VIEWS[role].some(([v]) => v === view)) view = 'home';
+    if (currentView === 'play' && view !== 'play') stopTimer();
+    currentView = view;
+    document.querySelectorAll('[data-view]').forEach(s => { s.hidden = s.id !== 'view-' + view; });
+    renderNav();
+    if (view === 'results') renderResults();
+    if (view === 'bank') renderBank();
+    if (view === 'how') renderDiagrams();
+    if (view === 'play' && !game) showSetup();
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]');
+    if (b) go(b.dataset.go);
+  });
+  $('roleSelect').addEventListener('change', e => {
+    role = e.target.value;
+    sessionStorage.setItem('ron-role', role);
+    go(currentView);
+  });
+
+  /* ---------------- Play (FR-02, FR-03, FR-04) ---------------- */
+  let game = null;          // { round, queue, index, answered, deadline }
+  let timerHandle = null;
+
+  function showSetup() {
+    $('setupPanel').hidden = false;
+    $('gamePanel').hidden = true;
+  }
+
+  $('setupForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const nick = $('nickname').value.trim();
+    const diff = $('difficulty').value;
+    const errs = [];
+    if (!NICK_RE.test(nick)) errs.push('BR-06: A nickname must be 3–15 letters or numbers (no spaces or symbols).');
+    if (!diff) errs.push('Choose a difficulty.');
+    const pool = load(KEYS.statements).filter(s => s.difficulty === diff);
+    if (diff && pool.length < ROUND_SIZE) errs.push('BR-01: A round needs ' + ROUND_SIZE + ' different statements, but the bank has only ' + pool.length + ' at ' + diff + ' difficulty. Ask your instructor to add more.');
+    if (errs.length) {
+      $('setupError').innerHTML = errs.map(esc).join('<br>');
+      $('setupError').hidden = false;
+      return;
+    }
+    $('setupError').hidden = true;
+
+    // 1.0 Start Round: update D2 Players, create D3 round
+    const players = load(KEYS.players);
+    let p = players.find(x => x.nickname.toLowerCase() === nick.toLowerCase());
+    if (!p) { p = { nickname: nick, firstPlayed: new Date().toISOString(), roundsPlayed: 0 }; players.push(p); }
+    p.roundsPlayed++;
+    save(KEYS.players, players);
+
+    const round = newRound(p.nickname, diff);
+    const queue = shuffle(pool).slice(0, ROUND_SIZE); // BR-01: no repeats
+    round.statementIds = queue.map(s => s.id);
+    const rounds = load(KEYS.rounds); rounds.push(round); save(KEYS.rounds, rounds);
+
+    game = { round, queue, index: 0, answered: false };
+    lastRoundId = round.roundId; sessionStorage.setItem('ron-last', lastRoundId);
+    $('setupPanel').hidden = true;
+    $('gamePanel').hidden = false;
+    showStatement();
+  });
+
+  function persistRound(round) {
+    const rounds = load(KEYS.rounds);
+    const i = rounds.findIndex(r => r.roundId === round.roundId);
+    if (i >= 0) rounds[i] = round; else rounds.push(round);
+    save(KEYS.rounds, rounds);
+  }
+
+  function updateHud() {
+    const r = game.round;
+    $('hudNum').textContent = Math.min(game.index + 1, ROUND_SIZE);
+    $('hudScore').textContent = r.score;
+    $('hudStreak').textContent = r.streak;
+    $('hudLives').textContent = '❤'.repeat(Math.max(r.livesLeft, 0)) + '♡'.repeat(START_LIVES - Math.max(r.livesLeft, 0));
+  }
+
+  function showStatement() {
+    const st = game.queue[game.index];
+    game.answered = false;
+    $('statementText').textContent = st.text;
+    $('feedback').hidden = true;
+    $('nextBtn').hidden = true;
+    document.querySelectorAll('.choice').forEach(b => { b.disabled = false; });
+    updateHud();
+    startTimer();
+    $('statementText').focus(); // focus the card, not a choice, so a stray Enter cannot answer
+  }
+
+  function startTimer() {
+    stopTimer();
+    game.deadline = Date.now() + TIME_LIMIT * 1000;
+    const tick = () => {
+      const left = Math.max(0, Math.ceil((game.deadline - Date.now()) / 1000));
+      $('hudTimer').textContent = left;
+      $('hudTimerWrap').classList.toggle('low', left <= 5);
+      if (left <= 0) { stopTimer(); answer(null); } // BR-04
+    };
+    tick();
+    timerHandle = setInterval(tick, 200);
+  }
+  function stopTimer() { if (timerHandle) clearInterval(timerHandle); timerHandle = null; }
+
+  function answer(chosen) {
+    if (!game || game.answered) return;
+    // 2.1 Validate answer and timer (BR-04)
+    if (chosen !== null && Date.now() > game.deadline) chosen = null;
+    if (chosen !== null && !TYPES[chosen]) return;
+    stopTimer();
+    game.answered = true;
+    const st = game.queue[game.index];
+    const res = applyAnswer(game.round, st, chosen);   // 2.2 + 3.0
+    persistRound(game.round);                          // NFR-04
+    document.querySelectorAll('.choice').forEach(b => { b.disabled = true; });
+
+    // 2.3 Build feedback
+    const fb = $('feedback');
+    fb.className = 'feedback ' + (res.correct ? 'right' : 'wrong');
+    let head;
+    if (res.correct) head = '<strong>Correct! +' + res.points + ' points</strong>' + (res.points === STREAK_POINTS ? ' (streak bonus, BR-03)' : '');
+    else if (chosen === null) head = '<strong>Time ran out.</strong> BR-04: each answer must be given within ' + TIME_LIMIT + ' seconds. You lose a life (BR-02).';
+    else head = '<strong>Not quite.</strong> You chose ' + tag(chosen) + '. You lose a life (BR-02).';
+    fb.innerHTML = head + '<br>Correct type: ' + tag(st.type) + ' ' + esc(TYPES[st.type]) + '<br><span>' + esc(st.explanation) + '</span>';
+    fb.hidden = false;
+    updateHud();
+
+    const ended = game.round.status !== 'In progress';
+    $('nextBtn').textContent = ended ? 'See results (Enter)' : 'Next statement (Enter)';
+    $('nextBtn').hidden = false;
+    $('nextBtn').focus();
+  }
+
+  function next() {
+    if (!game || !game.answered) return;
+    if (game.round.status !== 'In progress') {
+      game = null;
+      showSetup();
+      go('results');
+      return;
+    }
+    game.index++;
+    showStatement();
+  }
+
+  $('choices').addEventListener('click', e => {
+    const b = e.target.closest('.choice');
+    if (b && !b.disabled) answer(b.dataset.type);
+  });
+  $('nextBtn').addEventListener('click', next);
+  document.addEventListener('keydown', e => {   // NFR-03
+    if (currentView !== 'play' || !game) return;
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+    const map = { '1': 'FR', '2': 'NFR', '3': 'BR', '4': 'C' };
+    if (map[e.key] && !game.answered) { e.preventDefault(); answer(map[e.key]); }
+    else if (e.key === 'Enter' && game.answered) { e.preventDefault(); next(); }
+  });
+
+  /* ---------------- Results (FR-05, FR-06, FR-09) ---------------- */
+  function renderResults() {
+    const rounds = load(KEYS.rounds);
+    const statements = load(KEYS.statements);
+    const byId = Object.fromEntries(statements.map(s => [s.id, s]));
+
+    // Last round (player)
+    $('lastRoundPanel').hidden = role !== 'Player';
+    if (role === 'Player') {
+      const r = rounds.find(x => x.roundId === lastRoundId);
+      if (!r) {
+        $('lastRound').innerHTML = '<p class="muted">You have not played a round in this session yet.</p><button type="button" class="primary" data-go="play">Play a round</button>';
+      } else {
+        const missed = r.answers.filter(a => !a.correct);
+        $('lastRound').innerHTML =
+          '<div class="cards">' +
+          '<div class="card"><div class="muted">Player</div><strong>' + esc(r.nickname) + '</strong> · ' + esc(r.difficulty) + '</div>' +
+          '<div class="card"><div class="muted">Status</div>' + statusPill(r.status) + '</div>' +
+          '<div class="card"><div class="muted">Score</div><strong style="font-size:24px">' + r.score + '</strong></div>' +
+          '<div class="card"><div class="muted">Correct</div><strong>' + r.correctCount + ' of ' + r.answers.length + '</strong> · lives left ' + r.livesLeft + '</div>' +
+          '</div>' +
+          '<h3>Missed statements (' + missed.length + ')</h3>' +
+          (missed.length ? '<div class="tablewrap"><table><tr><th>Statement</th><th>You chose</th><th>Correct</th><th>Why</th></tr>' +
+            missed.map(a => { const s = byId[a.id] || { text: '(deleted statement)', type: '?', explanation: '' };
+              return '<tr><td>' + esc(s.text) + '</td><td>' + (a.timedOut ? 'Time ran out' : tag(a.chosen)) + '</td><td>' + tag(s.type) + '</td><td>' + esc(s.explanation) + '</td></tr>'; }).join('') +
+            '</table></div>' : '<p>None. Perfect round!</p>') +
+          '<p style="margin-top:14px"><button type="button" class="primary" data-go="play">Play again</button></p>';
+      }
+    }
+
+    // Class summary (instructor)
+    $('classPanel').hidden = role !== 'Instructor';
+    if (role === 'Instructor') {
+      const finished = rounds.filter(r => r.status !== 'In progress');
+      const avg = finished.length ? Math.round(finished.reduce((a, r) => a + r.score, 0) / finished.length) : 0;
+      const perType = { FR: [0, 0], NFR: [0, 0], BR: [0, 0], C: [0, 0] };
+      const missCount = {};
+      rounds.forEach(r => r.answers.forEach(a => {
+        const s = byId[a.id]; if (!s) return;
+        perType[s.type][1]++; if (a.correct) perType[s.type][0]++;
+        if (!a.correct) missCount[a.id] = (missCount[a.id] || 0) + 1;
+      }));
+      const colors = { FR: 'var(--fr)', NFR: 'var(--nfr)', BR: 'var(--br)', C: 'var(--c)' };
+      const top = Object.entries(missCount).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      $('classSummary').innerHTML =
+        '<div class="cards">' +
+        '<div class="card"><div class="muted">Rounds finished</div><strong style="font-size:24px">' + finished.length + '</strong></div>' +
+        '<div class="card"><div class="muted">Players</div><strong style="font-size:24px">' + load(KEYS.players).length + '</strong></div>' +
+        '<div class="card"><div class="muted">Average score</div><strong style="font-size:24px">' + avg + '</strong></div>' +
+        '</div>' +
+        '<h3>Accuracy by type</h3><table><tr><th>Type</th><th>Correct / answered</th><th>Accuracy</th></tr>' +
+        Object.entries(perType).map(([t, [c, n]]) => { const pct = n ? Math.round(c * 100 / n) : 0;
+          return '<tr><td>' + tag(t) + ' ' + TYPES[t] + '</td><td>' + c + ' / ' + n + '</td><td><div style="display:flex;gap:8px;align-items:center"><div class="bar" style="flex:1"><span style="width:' + pct + '%;background:' + colors[t] + '"></span></div>' + pct + '%</div></td></tr>'; }).join('') +
+        '</table>' +
+        '<h3>Most-missed statements</h3>' +
+        (top.length ? '<table><tr><th>Statement</th><th>Type</th><th>Times missed</th></tr>' +
+          top.map(([id, n]) => '<tr><td>' + esc(byId[id].text) + '</td><td>' + tag(byId[id].type) + '</td><td>' + n + '</td></tr>').join('') + '</table>'
+          : '<p class="muted">No misses yet.</p>');
+    }
+    renderLeaderboard();
+  }
+
+  function renderLeaderboard() {
+    const f = $('lbFilter').value;
+    const list = load(KEYS.rounds)
+      .filter(r => r.status !== 'In progress' && (f === 'All' || r.difficulty === f))
+      .sort((a, b) => b.score - a.score || b.correctCount - a.correctCount || a.date.localeCompare(b.date))
+      .slice(0, 10);
+    $('leaderboard').innerHTML = '<tr><th>#</th><th>Player</th><th>Difficulty</th><th>Score</th><th>Correct</th><th>Status</th><th>Date</th></tr>' +
+      (list.length ? list.map((r, i) => '<tr' + (r.roundId === lastRoundId ? ' style="background:#eef1ff"' : '') + '><td>' + (i + 1) + '</td><td>' + esc(r.nickname) + '</td><td>' + r.difficulty + '</td><td><strong>' + r.score + '</strong></td><td>' + r.correctCount + '/' + r.answers.length + '</td><td>' + statusPill(r.status) + '</td><td>' + fmtDate(r.date) + '</td></tr>').join('')
+        : '<tr><td colspan="7" class="muted">No finished rounds yet.</td></tr>');
+  }
+  $('lbFilter').addEventListener('change', renderLeaderboard);
+
+  /* ---------------- Statement bank (FR-07, FR-08) ---------------- */
+  function renderBank() {
+    const all = load(KEYS.statements);
+    const kw = norm($('fKeyword').value);
+    const t = $('fType').value, d = $('fDiff').value;
+    const list = all.filter(s => (t === 'All' || s.type === t) && (d === 'All' || s.difficulty === d) && (!kw || norm(s.text).includes(kw)));
+    $('bankCount').textContent = '(' + list.length + ' of ' + all.length + ')';
+    $('bankTable').innerHTML = '<tr><th>ID</th><th>Statement</th><th>Type</th><th>Difficulty</th><th>Actions</th></tr>' +
+      (list.length ? list.map(s => '<tr><td>' + s.id + '</td><td>' + esc(s.text) + '<br><small class="muted">' + esc(s.explanation) + '</small></td><td>' + tag(s.type) + '</td><td>' + s.difficulty + '</td><td style="white-space:nowrap"><button type="button" class="secondary small" data-edit="' + s.id + '">Edit</button> <button type="button" class="danger small" data-del="' + s.id + '">Delete</button></td></tr>').join('')
+        : '<tr><td colspan="5" class="muted">No statements match your search.</td></tr>');
+  }
+  ['fKeyword', 'fType', 'fDiff'].forEach(id => $(id).addEventListener('input', renderBank));
+
+  function bankMsg(html, ok) {
+    const m = $('bankMsg');
+    m.className = ok ? 'success' : 'error';
+    m.innerHTML = html;
+    m.hidden = false;
+  }
+
+  function resetBankForm() {
+    $('editId').value = ''; $('stText').value = ''; $('stType').value = ''; $('stDiff').value = ''; $('stExpl').value = '';
+    $('bankFormTitle').textContent = 'Add a statement';
+    $('bankSave').textContent = 'Add statement';
+    $('bankCancel').hidden = true;
+  }
+
+  $('bankForm').addEventListener('submit', e => {
+    e.preventDefault();
+    const id = $('editId').value;
+    const text = $('stText').value.trim().replace(/\s+/g, ' ');
+    const type = $('stType').value, difficulty = $('stDiff').value;
+    const explanation = $('stExpl').value.trim();
+    const all = load(KEYS.statements);
+    const errs = [];
+    if (text.length < 10 || text.length > 200) errs.push('Statement text must be 10–200 characters.');
+    if (!TYPES[type]) errs.push('BR-05: Every statement needs exactly one correct type.');
+    if (!difficulty) errs.push('Choose a difficulty.');
+    if (explanation.length < 10) errs.push('BR-05: Every statement needs a written explanation (at least 10 characters).');
+    if (text && all.some(s => s.id !== id && norm(s.text) === norm(text))) errs.push('BR-07: This statement is already in the bank.');
+    if (id) {
+      const old = all.find(s => s.id === id);
+      if (old && old.difficulty !== difficulty && all.filter(s => s.difficulty === old.difficulty).length <= ROUND_SIZE)
+        errs.push('BR-01: Moving this statement would leave fewer than ' + ROUND_SIZE + ' ' + old.difficulty + ' statements, so a round could not be played.');
+    }
+    if (errs.length) { bankMsg(errs.map(esc).join('<br>'), false); return; }
+
+    if (id) {
+      const s = all.find(x => x.id === id);
+      Object.assign(s, { text, type, difficulty, explanation });
+      bankMsg('Saved changes to ' + id + '.', true);
+    } else {
+      const max = all.reduce((m, s) => Math.max(m, parseInt(s.id.slice(1), 10) || 0), 0);
+      const newId = 'S' + String(max + 1).padStart(3, '0');
+      all.push({ id: newId, text, type, difficulty, explanation });
+      bankMsg('Added ' + newId + ' to the bank.', true);
+    }
+    save(KEYS.statements, all);
+    resetBankForm();
+    renderBank();
+  });
+
+  $('bankCancel').addEventListener('click', () => { resetBankForm(); $('bankMsg').hidden = true; });
+
+  $('bankTable').addEventListener('click', e => {
+    const all = load(KEYS.statements);
+    const ed = e.target.closest('[data-edit]');
+    const del = e.target.closest('[data-del]');
+    $('deleteMsg').hidden = true;
+    if (ed) {
+      const s = all.find(x => x.id === ed.dataset.edit);
+      $('editId').value = s.id; $('stText').value = s.text; $('stType').value = s.type; $('stDiff').value = s.difficulty; $('stExpl').value = s.explanation;
+      $('bankFormTitle').textContent = 'Edit statement ' + s.id;
+      $('bankSave').textContent = 'Save changes';
+      $('bankCancel').hidden = false;
+      $('bankMsg').hidden = true;
+      $('stText').focus();
+      window.scrollTo(0, 0);
+    }
+    if (del) {
+      const s = all.find(x => x.id === del.dataset.del);
+      if (all.filter(x => x.difficulty === s.difficulty).length <= ROUND_SIZE) {
+        $('deleteMsg').textContent = 'BR-01: Cannot delete ' + s.id + '. A round needs ' + ROUND_SIZE + ' different ' + s.difficulty + ' statements, and the bank has only ' + ROUND_SIZE + '.';
+        $('deleteMsg').hidden = false;
+        return;
+      }
+      if (!confirm('Delete ' + s.id + '?\n\n"' + s.text + '"')) return;
+      save(KEYS.statements, all.filter(x => x.id !== s.id));
+      renderBank();
+    }
+  });
+
+  /* ---------------- Diagrams (end page) ---------------- */
+  let diagramsDone = false;
+  function renderDiagrams() {
+    if (diagramsDone) return;
+    if (!window.mermaid) {
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
+      sc.onload = () => renderDiagrams();
+      sc.onerror = () => document.querySelectorAll('pre.mermaid').forEach(p => p.insertAdjacentHTML('beforebegin', '<p class="error">Diagram library could not load (offline?). The diagram source is shown below.</p>'));
+      document.head.appendChild(sc);
+      return;
+    }
+    diagramsDone = true;
+    window.mermaid.initialize({ startOnLoad: false, theme: 'neutral', flowchart: { htmlLabels: true } });
+    window.mermaid.run({ querySelector: 'pre.mermaid' });
+  }
+
+  /* ---------------- Reset ---------------- */
+  $('resetBtn').addEventListener('click', () => {
+    if (!confirm('Reset all demo data? This replaces statements, players, and rounds with the original sample data.')) return;
+    stopTimer();
+    game = null;
+    lastRoundId = null; sessionStorage.removeItem('ron-last');
+    seedIfEmpty(true);
+    resetBankForm(); $('bankMsg').hidden = true;
+    go(currentView);
+  });
+
+  /* ---------------- Init ---------------- */
+  seedIfEmpty(false);
+  go('home');
+})();
+</script>
+</body>
+</html>
